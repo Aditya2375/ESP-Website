@@ -1055,6 +1055,36 @@ class StripBase64ImagesTest(DjangoTestCase):
         self.assertEqual(count, 1)
         self.assertNotIn('data:', result)
 
+    def test_gt_in_attribute_before_src(self):
+        # a '>' inside an attribute value must not end the tag early
+        html = '<img alt="a > b" src="data:image/png;base64,AAA">'
+        result, count = self.strip(html)
+        self.assertEqual(count, 1)
+        self.assertNotIn('data:', result)
+        self.assertEqual(result, '')
+
+    def test_gt_in_attribute_after_src(self):
+        html = '<img src="data:image/png;base64,AAA" alt="a > b">'
+        result, count = self.strip(html)
+        self.assertEqual(count, 1)
+        self.assertEqual(result, '')
+
+    def test_gt_in_attribute_keeps_normal_image(self):
+        html = '<img alt="a > b" src="/media/photo.png">'
+        result, count = self.strip(html)
+        self.assertEqual(result, html)
+        self.assertEqual(count, 0)
+
+    def test_quoted_css_uri_with_parenthesis(self):
+        html = (
+            '<div style="background: '
+            'url(\'data:image/svg+xml;utf8,<svg>)\')">x</div>'
+        )
+        result, count = self.strip(html)
+        self.assertEqual(count, 1)
+        self.assertNotIn('data:', result)
+        self.assertIn('url()', result)
+
     def test_img_with_extra_attributes(self):
         html = '<img width="300" src="data:image/png;base64,AAA" alt="screenshot" style="border:1px solid">'
         result, count = self.strip(html)

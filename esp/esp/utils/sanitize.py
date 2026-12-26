@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 _IMG_TAG_RE = re.compile(r'<img\b', re.IGNORECASE)
 
 _CSS_DATA_URI_PREFIX_RE = re.compile(
-    r'url\(\s*["\']?data:image/',
+    r"url\(\s*([\"']?)data:image/",
     re.IGNORECASE,
 )
 
@@ -29,6 +29,27 @@ _DATA_SRC_RE = re.compile(
     r'\bsrc\s*=\s*["\']data:',
     re.IGNORECASE,
 )
+
+
+def _find_terminator(html, pos, terminator, quote=None):
+    """Find *terminator* outside a quoted attribute value.
+
+    ``str.find`` would stop at a ``>`` inside an attribute (``alt="a > b"``),
+    which both hides the rest of the tag and leaves a fragment behind when the
+    tag is removed.
+    """
+    length = len(html)
+    while pos < length:
+        char = html[pos]
+        if quote:
+            if char == quote:
+                quote = None
+        elif char in ('"', "'"):
+            quote = char
+        elif char == terminator:
+            return pos
+        pos += 1
+    return -1
 
 
 def _strip_base64_img_tags(html):
@@ -45,7 +66,7 @@ def _strip_base64_img_tags(html):
         start = m.start()
         if start < last:
             continue
-        close = html.find('>', m.end())
+        close = _find_terminator(html, m.end(), '>')
         if close == -1:
             continue
         tag = html[start:close + 1]
@@ -66,7 +87,7 @@ def _strip_css_data_uris(html):
         start = m.start()
         if start < last:
             continue
-        close = html.find(')', m.end())
+        close = _find_terminator(html, m.end(), ')', m.group(1) or None)
         if close == -1:
             continue
         parts.append(html[last:start])
